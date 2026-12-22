@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chimera Life — Tri-Strain Cellular Alchemy</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23070a10'/%3E%3Ccircle cx='16' cy='7' r='4.5' fill='%2322d3ee'/%3E%3Ccircle cx='8' cy='23' r='4.5' fill='%23fbbf24'/%3E%3Ccircle cx='24' cy='23' r='4.5' fill='%23e879f9'/%3E%3Cpolygon points='16,11 21,16 16,21 11,16' fill='%23fde047'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="style.css" />
+  <script defer src="src/patterns.js"></script>
+  <script defer src="src/engine.js"></script>
+  <script defer src="src/levels.js"></script>
+  <script defer src="src/audio.js"></script>
+  <script defer src="src/renderer.js"></script>
+  <script defer src="src/main.js"></script>
+</head>
+<body>
+  <div id="app">
+    <!-- Top Header Bar -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-glyph" aria-hidden="true">
+          <span class="dot cyan"></span>
+          <span class="dot amber"></span>
+          <span class="dot violet"></span>
+          <span class="core chimera"></span>
+        </div>
+        <div class="brand-text">
+          <span class="brand-title">CHIMERA LIFE</span>
+          <span class="brand-sub">Tri-Strain Game of Life</span>
+        </div>
+      </div>
+
+      <div class="mode-switch" role="tablist" aria-label="Game mode">
+        <button id="mode-sandbox" class="mode-btn active" role="tab" aria-selected="true">Sandbox</button>
+        <button id="mode-campaign" class="mode-btn campaign-cta" role="tab" aria-selected="false">
+          Campaign <span class="badge-pill">5</span>
+        </button>
+      </div>
+
+      <div class="transport">
+        <button id="btn-play" class="icon-btn primary" title="Play / Pause (Space)" aria-label="Play or Pause">
+          <span id="play-icon">❚❚</span>
+          <span id="play-label">Pause</span>
+        </button>
+        <button id="btn-step" class="icon-btn" title="Step 1 Generation (. or →)" aria-label="Step one generation">
+          <span>⇥</span>
+        </button>
+        <button id="btn-reset" class="icon-btn" title="Reset / Edit Blueprint (Backspace)" aria-label="Reset">
+          <span id="reset-label">↺</span>
+        </button>
+        <button id="btn-clear" class="icon-btn danger-hover" title="Clear Grid" aria-label="Clear grid">
+          <span>✕</span>
+        </button>
+        <div class="speed-control" title="Simulation Speed (generations per second)">
+          <span class="speed-label">SPD</span>
+          <input id="speed-slider" type="range" min="1" max="35" value="12" />
+          <span id="speed-val" class="speed-val">12</span>
+        </div>
+      </div>
+
+      <div class="telemetry">
+        <div class="stat-pill">
+          <span class="stat-label">GEN</span>
+          <span id="stat-gen" class="stat-value">0</span>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-label">CELLS</span>
+          <span id="stat-alive" class="stat-value cyan">0</span>
+        </div>
+        <div class="stat-pill chimera-pill">
+          <span class="stat-label">CHIMERA</span>
+          <span id="stat-chimera" class="stat-value gold">0</span>
+        </div>
+        <div id="pill-ink" class="stat-pill hidden">
+          <span class="stat-label">BIO-INK</span>
+          <span id="stat-ink" class="stat-value">0/12</span>
+        </div>
+        <div id="pill-beacons" class="stat-pill hidden">
+          <span class="stat-label">BEACONS</span>
+          <span id="stat-beacons" class="stat-value emerald">0/1</span>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <button id="btn-audio" class="icon-btn square" title="Toggle Audio (M)" aria-label="Toggle audio">🔊</button>
+        <button id="btn-help" class="icon-btn square" title="Rules & Shortcuts (?)" aria-label="Rules and shortcuts">?</button>
+      </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <div class="workspace">
+      <!-- Left Tool Rail -->
+      <aside class="toolrail">
+        <!-- Campaign Brief Section -->
+        <section id="campaign-section" class="rail-section hidden">
+          <div class="section-head">
+            <span>Campaign Levels</span>
+            <span id="campaign-progress" class="mini-badge">0/5</span>
+          </div>
+          <div id="level-list" class="level-list"></div>
+          <div class="level-brief">
+            <div class="brief-title" id="brief-title">Level 1: First Flight</div>
+            <div class="brief-sub" id="brief-sub">Guide a living ship to the emerald beacon.</div>
+            <div class="brief-meta">
+              <span id="brief-limit">Max 200 gen</span>
+              <button id="btn-hint" class="link-btn">Show Hint</button>
+            </div>
+            <div id="brief-hint" class="brief-hint hidden"></div>
+            <div id="edit-lock-note" class="lock-note hidden">
+              Running — press <strong>Edit Blueprint</strong> (Backspace) to modify.
+            </div>
+          </div>
+        </section>
+
+        <!-- Strain Selector -->
+        <section class="rail-section">
+          <div class="section-head">
+            <span>Bio-Strain</span>
+            <span class="hotkey-hint">1-4</span>
+          </div>
+          <div class="strain-grid">
+            <button class="strain-btn active" data-strain="1" title="Cyan Genome (Key 1)">
+              <span class="swatch cyan"></span> Cyan
+            </button>
+            <button class="strain-btn" data-strain="2" title="Amber Genome (Key 2)">
+              <span class="swatch amber"></span> Amber
+            </button>
+            <button class="strain-btn" data-strain="3" title="Violet Genome (Key 3)">
+              <span class="swatch violet"></span> Violet
+            </button>
+            <button class="strain-btn" data-strain="0" title="Auto-cycle strains on each stroke (Key 4)">
+              <span class="swatch cycle"></span> Cycle
+            </button>
+          </div>
+        </section>
+
+        <!-- Pattern Stamps -->
+        <section class="rail-section patterns-section">
+          <div class="section-head">
+            <span>Patterns</span>
+            <button id="btn-rotate" class="rotate-btn" title="Rotate Stamp 90° (R)">
+              ⟳ <span id="rotate-deg">0°</span>
+            </button>
+          </div>
+          <div id="pattern-list" class="pattern-list"></div>
+        </section>
+
+        <!-- Sandbox-Only Controls -->
+        <section id="sandbox-section" class="rail-section">
+          <div class="section-head">
+            <span>Catalysts & Lab</span>
+          </div>
+          <div class="lab-tools">
+            <button class="lab-btn" data-tool="well" title="Place Nutrient Well (stabilizes neighbors 1-4)">
+              <span class="tool-dot well"></span> Well
+            </button>
+            <button class="lab-btn" data-tool="wall" title="Draw Void Wall (impassable barrier)">
+              <span class="tool-dot wall"></span> Wall
+            </button>
+            <button class="lab-btn" data-tool="eraser" title="Erase cells, walls, or wells (or Right-Click)">
+              <span class="tool-dot eraser"></span> Erase
+            </button>
+          </div>
+          <div class="lab-actions">
+            <button id="btn-soup" class="secondary-btn">Random Soup</button>
+            <button id="btn-showcase" class="secondary-btn">Demo</button>
+          </div>
+          <label class="field-label" for="rule-select">Rule Set</label>
+          <select id="rule-select" class="select-input">
+            <option value="chimera">Chimera (B3/S23+)</option>
+            <option value="classic">Classic Life (B3/S23)</option>
+            <option value="highlife">HighLife (B36/S23+)</option>
+            <option value="daynight">Day &amp; Night (B3678/S34678)</option>
+          </select>
+          <label class="toggle-row">
+            <span>Wrap Edges (Torus)</span>
+            <input id="toggle-wrap" type="checkbox" checked />
+          </label>
+        </section>
+      </aside>
+
+      <!-- Main Grid Viewport -->
+      <main class="viewport">
+        <canvas id="grid-canvas" aria-label="Chimera Life simulation grid"></canvas>
+
+        <!-- Floating Toast Pill -->
+        <div id="toast" class="toast">
+          <span id="toast-text">Welcome! Paint with Left-Click, Right-Click to erase, or mix Cyan + Amber + Violet to spark golden Chimera blooms.</span>
+          <button id="toast-close" class="toast-close" aria-label="Dismiss tip">✕</button>
+        </div>
+
+        <!-- Bottom-Left Live Cursor Coords -->
+        <div class="coord-chip">
+          <span id="coord-text">--, --</span>
+          <span class="coord-sep">·</span>
+          <span id="tool-status">Brush</span>
+        </div>
+
+        <!-- Bottom-Right Population Sparkline -->
+        <div class="spark-card">
+          <div class="spark-head">
+            <span class="spark-title">Population</span>
+            <span class="spark-legend">
+              <span class="lg cyan"></span>Total
+              <span class="lg gold"></span>Chimera
+            </span>
+          </div>
+          <canvas id="sparkline-canvas"></canvas>
+        </div>
+      </main>
+    </div>
+
+    <!-- Campaign Result Modal -->
+    <div id="result-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="result-title">
+      <div class="modal-card result-card">
+        <div id="result-stars" class="result-stars">★★★</div>
+        <h2 id="result-title" class="result-title">Level Complete!</h2>
+        <p id="result-sub" class="result-sub">All beacons ignited cleanly.</p>
+        <div class="result-stats">
+          <div><span class="rs-lbl">GENERATIONS</span><span id="rs-gen" class="rs-val">42</span></div>
+          <div><span class="rs-lbl">BIO-INK</span><span id="rs-ink" class="rs-val">5/12</span></div>
+          <div><span class="rs-lbl">CHIMERAS</span><span id="rs-chimera" class="rs-val gold">0</span></div>
+        </div>
+        <div class="modal-actions">
+          <button id="btn-result-edit" class="secondary-btn">Edit Blueprint</button>
+          <button id="btn-result-next" class="icon-btn primary">Next Level →</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Help / Rules Modal -->
+    <div id="help-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="help-title">
+      <div class="modal-card help-card">
+        <div class="modal-header">
+          <h2 id="help-title">Rules &amp; Controls</h2>
+          <button id="btn-help-close" class="icon-btn square" aria-label="Close help">✕</button>
+        </div>
+        <div class="help-body">
+          <div class="help-grid">
+            <div class="help-block">
+              <h3>Classic Life Core (B3/S23)</h3>
+              <p>Empty cells with <strong>3 neighbors</strong> are born. Living cells survive with <strong>2 or 3 neighbors</strong>, otherwise they fade into phosphorescent trails.</p>
+            </div>
+            <div class="help-block">
+              <h3>The Twist: Tri-Strain Chimera</h3>
+              <p>Cells carry one of three genomes: <span class="txt-cyan">Cyan</span>, <span class="txt-amber">Amber</span>, or <span class="txt-violet">Violet</span>. When a birth is triggered by <strong>all 3 strains</strong>, a radiant <span class="txt-gold">Chimera</span> cell is born! Chimeras persist for <strong>5 generations</strong> before decaying into the rarest nearby strain, keeping ecosystems rich and luminous.</p>
+            </div>
+            <div class="help-block">
+              <h3>Catalyst Fields</h3>
+              <p><strong class="txt-emerald">Nutrient Wells</strong> expand survival to <strong>1–4 neighbors</strong> within their emerald aura. <strong class="txt-red">Void Walls</strong> block all life and bounce or channel patterns through gates.</p>
+            </div>
+            <div class="help-block">
+              <h3>Campaign Mode</h3>
+              <p>Design patterns inside the dashed <strong>Launch Zone</strong> within your <strong>Bio-Ink</strong> budget, then press Play to ignite every beacon. Gold hexagons require a <strong>Chimera</strong> cell to ignite!</p>
+            </div>
+          </div>
+          <div class="shortcut-row">
+            <span><kbd>Space</kbd> Play / Pause</span>
+            <span><kbd>.</kbd> / <kbd>→</kbd> Step</span>
+            <span><kbd>R</kbd> Rotate 90°</span>
+            <span><kbd>1</kbd>–<kbd>4</kbd> Strain</span>
+            <span><kbd>M</kbd> Mute</span>
+            <span><kbd>Backspace</kbd> Reset/Edit</span>
+            <span><kbd>Right-Click</kbd> Erase</span>
+            <span><kbd>?</kbd> Help</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>
